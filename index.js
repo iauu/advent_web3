@@ -162,14 +162,26 @@ function mag_remap(x) {
 }
 
 function remap(norm) {
-    let arr = [];
-    for (const [interval, magnitude] of norm) {
-        if (interval == 0) {
-            continue;
+    const drawn = norm.filter(([interval]) => interval != 0);
+    const span = Math.max(1, drawn.length);
+    const points = drawn.map(([, magnitude], j) => [
+        (j / span) ** 0.6,
+        mag_remap(magnitude) / 2 + 0.5
+    ]);
+
+    if (points.length > 1) {
+        const startRadius = points[0][1];
+        const endRadius = points[points.length - 1][1];
+        const match = startRadius > 0 ? endRadius / startRadius : 1;
+
+        for (const point of points) {
+            const t = Math.min(1, point[0] / 0.5);
+            const multiplier = 1 + (match - 1) * (1 - t);
+            point[1] = Math.min(1, point[1] * multiplier);
         }
-        arr.push([interval ** 0.6, mag_remap(magnitude) / 2 + 0.5])
     }
-    return arr;
+
+    return points;
 }
 
 let i = 0;
