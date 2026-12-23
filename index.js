@@ -10,3 +10,147 @@ file.addEventListener("change", () => {
 
     audio.src = URL.createObjectURL(file.files[0]);
 }); // Why onchange?????
+
+let audioCtx = new AudioContext();
+let analyzer = audioCtx.createAnalyser();
+analyzer.connect(audioCtx.destination);
+analyzer.fftSize = 256;
+let data = new Uint8Array(analyzer.frequencyBinCount);
+const source = audioCtx.createMediaElementSource(audio);
+source.connect(analyzer);
+
+audio.addEventListener("play", () => {
+    audioCtx.resume();
+})
+
+function buildPathDiscontinue(terminate_left, terminate_right, points, tension = 1) {
+    const path = new Path2D();
+    const n = points.length;
+    if (!n) return path;
+
+    path.moveTo(terminate_left.x, terminate_left.y);
+    path.lineTo(points[0].x, points[0].y);
+
+    for (let i = 1; i < n - 2; i++) {
+        const p0 = points[i - 1];
+        const p1 = points[i];
+        const p2 = points[i + 1];
+        const p3 = points[i + 2];
+
+        const cp1x = p1.x + ((p2.x - p0.x) * tension) / 6;
+        const cp1y = p1.y + ((p2.y - p0.y) * tension) / 6;
+        const cp2x = p2.x - ((p3.x - p1.x) * tension) / 6;
+        const cp2y = p2.y - ((p3.y - p1.y) * tension) / 6;
+
+        path.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
+    }
+    path.lineTo(terminate_right.x, terminate_right.y);
+    return path;
+}
+
+function buildPathContinue(points, tension = 1) {
+    const path = new Path2D();
+    const n = points.length;
+    if (n < 3) return path;
+
+    const get = (i) => points[(i + n) % n];
+
+    path.moveTo(points[0].x, points[0].y);
+
+    for (let i = 0; i < n; i++) {
+        const p0 = get(i - 1);
+        const p1 = get(i);
+        const p2 = get(i + 1);
+        const p3 = get(i + 2);
+
+        const cp1x = p1.x + ((p2.x - p0.x) * tension) / 6;
+        const cp1y = p1.y + ((p2.y - p0.y) * tension) / 6;
+        const cp2x = p2.x - ((p3.x - p1.x) * tension) / 6;
+        const cp2y = p2.y - ((p3.y - p1.y) * tension) / 6;
+
+        path.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
+    }
+    path.closePath();
+    return path;
+}
+
+function normalize(audioData) {
+    let arr = [];
+    for (let i = 0; i < audioData.length; i++) {
+        arr.push([i / audioData.length, audioData[i] / 256]);
+    }
+    return arr;
+}
+
+function getRad(interval) {
+    return interval * 2 * Math.PI;
+}
+
+function canva_draw(norm) {
+    let center = {
+        x: canvas.width / 2,
+        y: canvas.height / 2,
+    };
+    let max_radius = canvas.width / 2;
+    if (canvas.height < canvas.width) {
+        max_radius = canvas.height / 2;
+    }
+
+    max_radius -= 50;
+
+    let points = [];
+
+    for (const [interval, magnitude] of norm) {
+        let rad = getRad(interval);
+        let radius = magnitude * max_radius;
+        let x = center.x + Math.sin(rad) * radius;
+        let y = center.y + Math.cos(rad) * radius;
+        points.push({x: x, y: y});
+    }
+    // console.log(points);
+    let path = buildPathContinue(points, 1);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.stroke(path);
+    if (i % 300 === 0) {
+        console.log(norm);
+        console.log(points);
+        console.log(path);
+    }
+}
+
+// function mag_remap(x) {
+//     return (4*(x-0.5)**3 + 0.5)**1.6
+// }
+
+function mag_remap(x) {
+    if (x > 0.9) {
+        let diff = 1 - x;
+        let log = -Math.log2(diff);
+        let result = Math.max(0.9 + 0.1*log, 1);
+        return result;
+    }
+    return x;
+}
+
+function remap(norm) {
+    let arr = [];
+    for (const [interval, magnitude] of norm) {
+        if (interval == 0) {
+            continue;
+        }
+        arr.push([interval ** 0.7, mag_remap(magnitude)])
+    }
+    return arr;
+}
+
+let i = 0;
+
+function draw() {
+    analyzer.getByteFrequencyData(data);
+    let norm_data = normalize(data);
+    let remapped = remap(norm_data); // No remap rn
+    canva_draw(remapped);
+    i++;
+    requestAnimationFrame(draw);
+}
+draw()
