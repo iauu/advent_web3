@@ -129,7 +129,7 @@ function decayCanvas(ctx, { scale = 0.985, alpha = 0.995, sat = 98 } = {}) {
     ctx.restore();
 }
 
-function canva_draw(norm, color = "#000000") {
+function canva_draw(norm, color = "#000000", rotation = 0) {
     let center = {
         x: canvas.width / 2,
         y: canvas.height / 2,
@@ -144,7 +144,7 @@ function canva_draw(norm, color = "#000000") {
     let points = [];
 
     for (const [interval, magnitude] of norm) {
-        let rad = getRad(interval);
+        let rad = getRad(interval) + rotation;
         let radius = magnitude * max_radius;
         let x = center.x + Math.sin(rad) * radius;
         let y = center.y + Math.cos(rad) * radius;
@@ -189,7 +189,7 @@ function remap(norm) {
     const drawn = norm.filter(([interval]) => interval != 0);
     const span = Math.max(1, drawn.length);
     const points = drawn.map(([, magnitude], j) => [
-        (j / span) ** 1,
+        (j / span) ** 0.6,
         mag_remap(magnitude) / 2 + 0.5
     ]);
 
@@ -250,7 +250,14 @@ fftSizeInput.addEventListener("input", () => {
 
 applyFftSize(analyzer.fftSize);
 
-function draw() {
+let rotation = 0;
+let lastFrameTime = performance.now();
+
+function draw(now = performance.now()) {
+    const deltaTime = Math.max(0, now - lastFrameTime) / 1000;
+    lastFrameTime = now;
+    rotation += 0.05 * deltaTime;
+
     analyzer.getByteFrequencyData(data);
     let delta = getAbsoluteDeltaSumBetween(data, last);
     deltaHistory.push(delta);
@@ -261,7 +268,7 @@ function draw() {
     last = data.slice();
     let norm_data = normalize(remove_zero(data));
     let remapped = remap(norm_data); // No remap rn
-    canva_draw(remapped, `hsl(${delta/max*360}, 100%, 50%)`);
+    canva_draw(remapped, `hsl(${delta/max*360}, 100%, 50%)`, rotation);
     i++;
     requestAnimationFrame(draw);
 }
