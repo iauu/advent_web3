@@ -88,7 +88,7 @@ function getRad(interval) {
 
 const scratch = document.createElement('canvas');
 
-function decayCanvas(ctx, { scale = 0.985, alpha = 0.97, sat = 95 } = {}) {
+function decayCanvas(ctx, { scale = 0.985, alpha = 0.995, sat = 98 } = {}) {
     const { width, height } = ctx.canvas;
 
     scratch.width = width;
@@ -105,7 +105,7 @@ function decayCanvas(ctx, { scale = 0.985, alpha = 0.97, sat = 95 } = {}) {
     ctx.restore();
 }
 
-function canva_draw(norm) {
+function canva_draw(norm, color = "#000000") {
     let center = {
         x: canvas.width / 2,
         y: canvas.height / 2,
@@ -129,7 +129,8 @@ function canva_draw(norm) {
     // console.log(points);
     let path = buildPathContinue(points, 1);
     // ctx.clearRect(0, 0, canvas.width, canvas.height);
-    decayCanvas(ctx)
+    decayCanvas(ctx);
+    ctx.strokeStyle = color;
     ctx.stroke(path);
     if (i % 300 === 0) {
         console.log(norm);
@@ -148,6 +149,13 @@ function mag_remap(x) {
         let diff = (1 - x) / b;
         let log = -Math.log2(diff);
         let result = Math.min(b + 0.02*log, 1);
+        return result;
+    }
+    const b2 = 0.25;
+    if (x < b2) {
+        let diff = x / b2;
+        let log = -Math.log2(diff);
+        let result = Math.max(b2 - 0.02*log, 0);
         return result;
     }
     return x;
@@ -169,12 +177,36 @@ let i = 0;
 function remove_zero(data) {
     return data.filter((x => x!== 0))
 }
+let last = data;
+
+function getAbsoluteDeltaSumBetween(arrA, arrB) {
+    if (arrA.length !== arrB.length) {
+        throw new RangeError("Uint8Arrays must have the same length");
+    }
+    let absDeltaSum = 0;
+
+    for (let i = 0; i < arrA.length; i++) {
+        absDeltaSum += Math.abs(arrA[i] - arrB[i]);
+    }
+    return absDeltaSum;
+}
+
+let max = 1;
+const DELTA_WINDOW = 300;
+const deltaHistory = [];
 
 function draw() {
     analyzer.getByteFrequencyData(data);
+    let delta = getAbsoluteDeltaSumBetween(data, last);
+    deltaHistory.push(delta);
+    if (deltaHistory.length > DELTA_WINDOW) {
+        deltaHistory.shift();
+    }
+    max = Math.max(1, ...deltaHistory);
+    last = data.slice();
     let norm_data = normalize(remove_zero(data));
     let remapped = remap(norm_data); // No remap rn
-    canva_draw(remapped);
+    canva_draw(remapped, `hsl(${delta/max*360}, 100%, 50%)`);
     i++;
     requestAnimationFrame(draw);
 }
