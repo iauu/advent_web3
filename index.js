@@ -189,7 +189,7 @@ function remap(norm) {
     const drawn = norm.filter(([interval]) => interval != 0);
     const span = Math.max(1, drawn.length);
     const points = drawn.map(([, magnitude], j) => [
-        (j / span) ** 0.6,
+        (j / span) ** 1,
         mag_remap(magnitude) / 2 + 0.5
     ]);
 
