@@ -11,8 +11,13 @@
     <div id="control">
       <input type="file" id="file" accept="audio/*" />
       <audio id="audio" controls></audio>
+      <label id="fft-size-control">
+        FFT size
+        <input type="range" id="fft-size" min="7" max="10" step="1" value="10" />
+        <span id="fft-size-value">1024</span>
+      </label>
     </div>
-    <canvas id="canvas" width="1200px" height="900px"></canvas>
+    <canvas id="canvas" width="1200" height="900"></canvas>
   </main>
 </body>
 </html>

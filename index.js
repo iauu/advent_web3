@@ -14,7 +14,7 @@ file.addEventListener("change", () => {
 let audioCtx = new AudioContext();
 let analyzer = audioCtx.createAnalyser();
 analyzer.connect(audioCtx.destination);
-analyzer.fftSize = 128;
+analyzer.fftSize = 1024;
 let data = new Uint8Array(analyzer.frequencyBinCount);
 const source = audioCtx.createMediaElementSource(audio);
 source.connect(analyzer);
@@ -167,7 +167,7 @@ function remap(norm) {
         if (interval == 0) {
             continue;
         }
-        arr.push([interval ** 0.7, mag_remap(magnitude) / 2 + 0.5])
+        arr.push([interval ** 0.6, mag_remap(magnitude) / 2 + 0.5])
     }
     return arr;
 }
@@ -194,6 +194,25 @@ function getAbsoluteDeltaSumBetween(arrA, arrB) {
 let max = 1;
 const DELTA_WINDOW = 300;
 const deltaHistory = [];
+
+const fftSizeInput = document.getElementById("fft-size");
+const fftSizeValue = document.getElementById("fft-size-value");
+
+function applyFftSize(size) {
+    analyzer.fftSize = size;
+    data = new Uint8Array(analyzer.frequencyBinCount);
+    last = data.slice();
+    deltaHistory.length = 0;
+    max = 1;
+    fftSizeInput.value = Math.log2(size);
+    fftSizeValue.textContent = size;
+}
+
+fftSizeInput.addEventListener("input", () => {
+    applyFftSize(2 ** Number(fftSizeInput.value));
+});
+
+applyFftSize(analyzer.fftSize);
 
 function draw() {
     analyzer.getByteFrequencyData(data);

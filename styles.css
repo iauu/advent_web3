@@ -12,7 +12,15 @@
     display: flex;
     align-self: center;
     align-content: center;
+    align-items: center;
     flex-direction: row;
+    gap: 12px;
+}
+
+#fft-size-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
 canvas {
