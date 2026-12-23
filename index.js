@@ -14,7 +14,7 @@ file.addEventListener("change", () => {
 let audioCtx = new AudioContext();
 let analyzer = audioCtx.createAnalyser();
 analyzer.connect(audioCtx.destination);
-analyzer.fftSize = 256;
+analyzer.fftSize = 128;
 let data = new Uint8Array(analyzer.frequencyBinCount);
 const source = audioCtx.createMediaElementSource(audio);
 source.connect(analyzer);
@@ -86,6 +86,25 @@ function getRad(interval) {
     return interval * 2 * Math.PI;
 }
 
+const scratch = document.createElement('canvas');
+
+function decayCanvas(ctx, { scale = 0.985, alpha = 0.97, sat = 95 } = {}) {
+    const { width, height } = ctx.canvas;
+
+    scratch.width = width;
+    scratch.height = height;
+    scratch.getContext('2d').drawImage(ctx.canvas, 0, 0);
+
+    ctx.clearRect(0, 0, width, height);
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = alpha;
+    ctx.filter = `saturate(${sat}%)`;
+    ctx.drawImage(scratch, -width / 2, -height / 2);
+    ctx.restore();
+}
+
 function canva_draw(norm) {
     let center = {
         x: canvas.width / 2,
@@ -109,7 +128,8 @@ function canva_draw(norm) {
     }
     // console.log(points);
     let path = buildPathContinue(points, 1);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // ctx.clearRect(0, 0, canvas.width, canvas.height);
+    decayCanvas(ctx)
     ctx.stroke(path);
     if (i % 300 === 0) {
         console.log(norm);
@@ -123,10 +143,11 @@ function canva_draw(norm) {
 // }
 
 function mag_remap(x) {
-    if (x > 0.9) {
-        let diff = 1 - x;
+    const b = 0.75;
+    if (x > b) {
+        let diff = (1 - x) / b;
         let log = -Math.log2(diff);
-        let result = Math.max(0.9 + 0.1*log, 1);
+        let result = Math.min(b + 0.02*log, 1);
         return result;
     }
     return x;
@@ -138,16 +159,20 @@ function remap(norm) {
         if (interval == 0) {
             continue;
         }
-        arr.push([interval ** 0.7, mag_remap(magnitude)])
+        arr.push([interval ** 0.7, mag_remap(magnitude) / 2 + 0.5])
     }
     return arr;
 }
 
 let i = 0;
 
+function remove_zero(data) {
+    return data.filter((x => x!== 0))
+}
+
 function draw() {
     analyzer.getByteFrequencyData(data);
-    let norm_data = normalize(data);
+    let norm_data = normalize(remove_zero(data));
     let remapped = remap(norm_data); // No remap rn
     canva_draw(remapped);
     i++;
