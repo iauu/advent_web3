@@ -5,11 +5,35 @@ const audio = document.getElementById("audio");
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 
+function loadAudioFile(audioFile) {
+    if (!audioFile) return;
+    audio.src = URL.createObjectURL(audioFile);
+}
+
 file.addEventListener("change", () => {
     if (!file.files.length) return;
 
-    audio.src = URL.createObjectURL(file.files[0]);
+    loadAudioFile(file.files[0]);
 }); // Why onchange?????
+
+document.addEventListener("dragenter", (event) => {
+    event.preventDefault();
+});
+
+document.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = "copy";
+    }
+});
+
+document.addEventListener("drop", (event) => {
+    event.preventDefault();
+    const droppedFile = event.dataTransfer?.files?.[0];
+    if (!droppedFile) return;
+
+    loadAudioFile(droppedFile);
+});
 
 let audioCtx = new AudioContext();
 let analyzer = audioCtx.createAnalyser();
